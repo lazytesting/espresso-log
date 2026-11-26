@@ -1,7 +1,15 @@
 # Shot tasting & next-shot advice — Design
 
 **Date:** 2026-11-25
-**Status:** Draft, awaiting user approval
+**Status:** Approved 2026-11-26
+
+**Mockups (approved):** design canvas
+https://claude.ai/artifact/9zzz1tm3Ei14VzXWqhJDB7, row "Tasting v2 — app
+theme": `HomeAdvice`, `ShotDone`, `TastingSheet` (interactive, runs the
+advice rules), `ShotDetail`. They use the app's real theme (`lib/ui/theme.dart`).
+The tasting sheet order is: balance, body, overall stars, flavour notes, live
+advice card, Save. On the sheet a 5-star rating shows "Keep this recipe"; on
+Home a 5-star shot shows no card.
 
 ## Intent
 
