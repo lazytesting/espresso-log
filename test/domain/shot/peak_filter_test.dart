@@ -89,4 +89,32 @@ void main() {
 
     expect(_values(filter.apply(input)), [0, 0.5, 2.5, 5]);
   });
+
+  test('flattens a peak with a slow rise and fall, leaving no shoulders', () {
+    final input = _points([0, 0, 4, 8, 14, 60, 60, 55, 12, 6, 2, 0, 0]);
+
+    expect(_values(filter.apply(input)), List.filled(13, 0.0));
+  });
+
+  test('flattens an uneven peak top', () {
+    final input = _points([0, 0, 40, 5, 40, 3, 40, 0, 0]);
+
+    expect(_values(filter.apply(input)), List.filled(9, 0.0));
+  });
+
+  test('flattens a peak on top of a rising shot', () {
+    final input = _points([0, 5, 10, 40, 40, 40, 15, 20, 25]);
+
+    expect(_values(filter.apply(input)), [
+      0,
+      5,
+      10,
+      11.25,
+      12.5,
+      13.75,
+      15,
+      20,
+      25,
+    ]);
+  });
 }

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:espresso_log/domain/shot/shot_graph_point.dart';
 
 /// Removes large temporary upward peaks (up and back down) from a series of
@@ -5,10 +7,13 @@ import 'package:espresso_log/domain/shot/shot_graph_point.dart';
 /// e.g. the weight of a cup that is placed on the scale just before it is
 /// tared. This does not happen during a real shot.
 ///
-/// A peak is a run of points that all lie at least [minHeight] above the
-/// average of the points just before and just after the run, and lasts at least
-/// [minDuration]. Downward peaks are not detected. Its points are replaced by
-/// a straight line between those two surrounding points.
+/// A point is part of a peak when it lies above the lowest value before it
+/// and above the lowest value after it. The peak height is measured against
+/// the higher of those two levels. A peak needs at least one point that is
+/// [minHeight] high and lasts at least [minDuration]. Its flanks (points that
+/// are still above that level, e.g. a slow rise or fall) are part of the
+/// peak, so no shoulder is left behind. All points of a peak are replaced by a
+/// straight line between the points just before and just after it.
 ///
 /// A run that has not come back down yet (at the end of the data) is not a
 /// peak, nor is a step that stays up. Shorter or lower fluctuations are left
@@ -19,58 +24,61 @@ class PeakFilter {
   final Duration minDuration;
   final double minHeight;
 
-  List<ShotGraphPoint> apply(List<ShotGraphPoint> points) {
-    final result = List.of(points);
+  /// Height above the base level from which a point belongs to the flank of a
+  /// peak.
+  static const _flankHeight = 1.0;
 
-    // Scans [result], so a flattened peak counts as flat for the next one.
-    var start = 1;
-    while (start < result.length - 1) {
-      final end = _peakEnd(result, start);
-      if (end == null) {
+  List<ShotGraphPoint> apply(List<ShotGraphPoint> points) {
+    final n = points.length;
+    final result = List.of(points);
+    if (n < 3) return result;
+
+    // Lowest value strictly before / after each point.
+    final lowestBefore = List<double>.filled(n, double.infinity);
+    final lowestAfter = List<double>.filled(n, double.infinity);
+    for (var i = 1; i < n; i++) {
+      lowestBefore[i] = min(lowestBefore[i - 1], points[i - 1].value);
+    }
+    for (var i = n - 2; i >= 0; i--) {
+      lowestAfter[i] = min(lowestAfter[i + 1], points[i + 1].value);
+    }
+
+    double height(int i) {
+      if (i == 0 || i == n - 1) return double.negativeInfinity;
+      return points[i].value - max(lowestBefore[i], lowestAfter[i]);
+    }
+
+    final flankHeight = min(_flankHeight, minHeight);
+    var start = 0;
+    while (start < n) {
+      if (height(start) < flankHeight) {
         start++;
         continue;
       }
-      final before = result[start - 1];
-      final after = result[end + 1];
+      var end = start;
+      var peakHeight = height(start);
+      while (end + 1 < n && height(end + 1) >= flankHeight) {
+        end++;
+        peakHeight = max(peakHeight, height(end));
+      }
+
+      final before = points[start - 1];
+      final after = points[end + 1];
       final span = after.millisecond - before.millisecond;
-      for (var i = start; i <= end; i++) {
-        final fraction = span == 0
-            ? 0
-            : (result[i].millisecond - before.millisecond) / span;
-        result[i] = ShotGraphPoint(
-          result[i].millisecond,
-          before.value + (after.value - before.value) * fraction,
-        );
+      if (peakHeight >= minHeight && span >= minDuration.inMilliseconds) {
+        for (var i = start; i <= end; i++) {
+          final fraction = span == 0
+              ? 0
+              : (points[i].millisecond - before.millisecond) / span;
+          result[i] = ShotGraphPoint(
+            points[i].millisecond,
+            before.value + (after.value - before.value) * fraction,
+          );
+        }
       }
       start = end + 1;
     }
 
     return result;
-  }
-
-  /// The index of the last point of the peak that starts at [start], or null
-  /// if no peak starts there.
-  int? _peakEnd(List<ShotGraphPoint> points, int start) {
-    final before = points[start - 1].value;
-    if (points[start].value - before < minHeight) return null;
-
-    // Find the first point after the run that is back near the start level.
-    var after = start + 1;
-    while (after < points.length && points[after].value - before >= minHeight) {
-      after++;
-    }
-    if (after >= points.length) return null;
-
-    final reference = (before + points[after].value) / 2;
-    final end = after - 1;
-    for (var i = start; i <= end; i++) {
-      if (points[i].value - reference < minHeight) return null;
-    }
-
-    // The peak lasts from the last point before it to the first point after it.
-    final duration = points[after].millisecond - points[start - 1].millisecond;
-    if (duration < minDuration.inMilliseconds) return null;
-
-    return end;
   }
 }

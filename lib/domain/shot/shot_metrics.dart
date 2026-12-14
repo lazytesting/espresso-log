@@ -2,7 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:espresso_log/domain/shot/shot_graph_point.dart';
 
 /// Window over which the weight change rate (g/s) is measured.
-const _rateWindowMillis = 600;
+const _rateWindowMillis = 1000;
 
 /// The weight change rate (g/s) at every point, measured over the preceding
 /// [_rateWindowMillis]. The first point has no history, so its rate is 0.
